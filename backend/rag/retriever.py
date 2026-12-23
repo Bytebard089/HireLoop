@@ -1,4 +1,5 @@
 from rag.embedder import get_client, get_embedder
+import math
 import os
 
 _reranker = None
@@ -78,7 +79,8 @@ def retrieve_for_jd(jd_text: str, jd_id: str, top_k: int = 20) -> dict[str, floa
             float(score)
         )
 
-    # Normalise scores to [0, 1] using min-max scaling
+    # Normalise to [0, 1]: min-max across candidates, or a sigmoid for a lone one
+    # (the reranker returns raw logits, which can be negative).
     if len(candidate_scores) > 1:
         vals    = list(candidate_scores.values())
         min_v   = min(vals)
@@ -86,6 +88,11 @@ def retrieve_for_jd(jd_text: str, jd_id: str, top_k: int = 20) -> dict[str, floa
         rng     = max_v - min_v if max_v != min_v else 1.0
         candidate_scores = {
             cid: round((s - min_v) / rng, 4)
+            for cid, s in candidate_scores.items()
+        }
+    elif candidate_scores:
+        candidate_scores = {
+            cid: round(1 / (1 + math.exp(-s)), 4)
             for cid, s in candidate_scores.items()
         }
 
