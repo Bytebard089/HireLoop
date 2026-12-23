@@ -1,32 +1,17 @@
 import json
-import os
 import re
-from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
+from agents.llm import build_llm
 from agents.state import HireLoopState
 from db.models import JobDescription, get_session
 
 _llm = None
 
 
-def _get_llm() -> ChatOpenAI:
+def _get_llm():
     global _llm
     if _llm is None:
-        api_key = os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise RuntimeError("OPENAI_API_KEY is missing. Set it in your environment or .env file.")
-
-        # Groq exposes an OpenAI-compatible API surface.
-        if api_key.startswith("gsk_"):
-            groq_model = os.getenv("GROQ_MODEL", "llama3-8b-8192")
-            _llm = ChatOpenAI(
-                model=groq_model,
-                temperature=0,
-                openai_api_key=api_key,
-                openai_api_base="https://api.groq.com/openai/v1",
-            )
-        else:
-            _llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, openai_api_key=api_key)
+        _llm = build_llm(temperature=0)
     return _llm
 
 SYSTEM = """You are a technical recruiter. Extract structured hiring criteria from job descriptions.
